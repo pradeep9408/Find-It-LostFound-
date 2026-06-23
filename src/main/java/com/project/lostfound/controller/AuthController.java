@@ -1,5 +1,7 @@
 package com.project.lostfound.controller;
 
+import com.project.lostfound.dto.AuthResponse;
+import com.project.lostfound.dto.LoginRequest;
 import com.project.lostfound.dto.RegisterRequest;
 import com.project.lostfound.entity.User;
 import com.project.lostfound.service.AuthService;
@@ -52,6 +54,17 @@ public class AuthController {
 
         return ResponseEntity.ok(
                 authService.getAllUsers()
+        );
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<AuthResponse> login(
+            @Valid
+            @RequestBody LoginRequest request
+    ) {
+
+        return ResponseEntity.ok(
+                authService.login(request)
         );
     }
 }
