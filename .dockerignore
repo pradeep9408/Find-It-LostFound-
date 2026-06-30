@@ -1,0 +1,8 @@
+target/
+lostfound-frontend/
+.git/
+.idea/
+*.iml
+*.md
+docker-compose.yml
+Dockerfile
