@@ -9,6 +9,7 @@ import ProtectedRoute from './components/layouts/ProtectedRoute';
 // Auth pages
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+import OAuth2CallbackPage from './pages/auth/OAuth2CallbackPage';
 
 // App pages
 import DashboardPage from './pages/DashboardPage';
@@ -41,6 +42,7 @@ export default function App() {
           {/* Public routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/oauth2/callback" element={<OAuth2CallbackPage />} />
 
           {/* Protected routes */}
           <Route element={<ProtectedRoute />}>

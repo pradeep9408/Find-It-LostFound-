@@ -1,7 +1,10 @@
 package com.project.lostfound.config;
 
+import com.project.lostfound.security.CustomOAuth2UserService;
 import com.project.lostfound.security.CustomUserDetailsService;
 import com.project.lostfound.security.JwtAuthenticationFilter;
+import com.project.lostfound.security.OAuth2AuthenticationFailureHandler;
+import com.project.lostfound.security.OAuth2AuthenticationSuccessHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +19,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
@@ -24,6 +28,10 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final CustomUserDetailsService userDetailsService;
+    private final CustomOAuth2UserService customOAuth2UserService;
+    private final OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler;
+    private final OAuth2AuthenticationFailureHandler oAuth2FailureHandler;
+    private final CorsConfigurationSource corsConfigurationSource;
 
     // Define the PasswordEncoder bean to encrypt and match passwords using BCrypt algorithm
     @Bean
@@ -50,53 +58,72 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // Disable Cross-Site Request Forgery (CSRF) protection since we are using JWT tokens
+                // Enable CORS with our custom configuration
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
+
+                // Disable CSRF – we use stateless JWT tokens, not cookies
                 .csrf(csrf -> csrf.disable())
 
-                // Configure endpoint authorization rules (who can access what)
+                // Configure endpoint authorization rules
                 .authorizeHttpRequests(auth -> auth
-                        // Allow anyone to access registration, login, error, and Swagger documentation endpoints
+                        // Public endpoints – no token required
                         .requestMatchers(
-                                "/api/auth/register", 
-                                "/api/auth/login", 
-                                "/api/auth/admin/register", 
+                                "/api/auth/register",
+                                "/api/auth/login",
                                 "/error",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
-                                "/swagger-ui.html"
+                                "/swagger-ui.html",
+                                // Spring Security manages these OAuth2 endpoints internally
+                                "/oauth2/**",
+                                "/login/oauth2/**"
                         ).permitAll()
 
-                        // Endpoints that require ADMIN role
+                        // ADMIN-only endpoints
                         .requestMatchers(
-                                "/api/auth/admins", 
-                                "/api/auth/users", 
+                                "/api/auth/admins",
+                                "/api/auth/users",
+                                "/api/auth/admin/register",
                                 "/api/test/admin",
-                                "/api/claims/{id}/approve",
-                                "/api/claims/{id}/reject",
+                                "/api/claims/*/approve",
+                                "/api/claims/*/reject",
                                 "/api/admin/**"
                         ).hasRole("ADMIN")
 
-                        // Endpoints that require USER or ADMIN role
+                        // USER or ADMIN endpoints
                         .requestMatchers(
                                 "/api/test/user",
-                                "/api/claims"
+                                "/api/claims",
+                                "/api/claims/*"
                         ).hasAnyRole("USER", "ADMIN")
 
-                        // All other API endpoints must be authenticated
+                        // Everything else requires authentication
                         .anyRequest().authenticated()
                 )
 
-                // Make the session stateless because REST APIs do not keep session state (we use JWT instead)
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                // OAuth2 login – Spring Security handles:
+                //   GET /oauth2/authorization/google  → redirects to Google
+                //   GET /login/oauth2/code/google     → exchanges code for tokens, calls our user service
+                .oauth2Login(oauth2 -> oauth2
+                        .userInfoEndpoint(userInfo -> userInfo
+                                .oidcUserService(customOAuth2UserService)  // Google uses OIDC
+                        )
+                        .successHandler(oAuth2SuccessHandler)
+                        .failureHandler(oAuth2FailureHandler)
                 )
 
-                // Link our custom AuthenticationProvider
+                // Allow sessions only for the OAuth2 state/code flow;
+                // regular API calls remain stateless via JWT.
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                )
+
+                // Wire our custom DaoAuthenticationProvider
                 .authenticationProvider(authenticationProvider())
 
-                // Add our custom JWT filter BEFORE the standard Spring Security username-password filter
+                // JWT filter runs before Spring's UsernamePasswordAuthenticationFilter
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
-}
+}

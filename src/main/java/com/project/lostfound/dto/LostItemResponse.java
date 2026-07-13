@@ -6,6 +6,7 @@ import lombok.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -47,4 +48,7 @@ public class LostItemResponse {
 
     @Schema(description = "Email of the user who reported the item", example = "john.doe@campus.edu")
     private String userEmail;
+
+    @Schema(description = "Images attached to this lost item (up to 3)")
+    private List<ImageResponse> images;
 }

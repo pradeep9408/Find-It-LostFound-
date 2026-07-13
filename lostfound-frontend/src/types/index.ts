@@ -42,6 +42,17 @@ export interface AuthUser {
   role: Role;
 }
 
+// ─── Images ──────────────────────────────────────────────────────────────────
+
+export interface ImageResponse {
+  id: number;
+  imageUrl: string;
+  originalFileName: string;
+  contentType: string;
+  fileSize: number;
+  uploadedAt: string;
+}
+
 // ─── Lost Items ──────────────────────────────────────────────────────────────
 
 export type LostItemStatus = 'OPEN' | 'CLAIMED' | 'CLOSED';
@@ -66,6 +77,7 @@ export interface LostItemResponse {
   updatedAt: string;
   userId: number;
   userEmail: string;
+  images: ImageResponse[];
 }
 
 // ─── Found Items ─────────────────────────────────────────────────────────────
@@ -92,6 +104,7 @@ export interface FoundItemResponse {
   updatedAt: string;
   userId: number;
   userEmail: string;
+  images: ImageResponse[];
 }
 
 // ─── Claims ──────────────────────────────────────────────────────────────────

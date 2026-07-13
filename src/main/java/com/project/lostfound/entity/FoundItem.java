@@ -6,6 +6,7 @@ import lombok.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -50,6 +51,9 @@ public class FoundItem {
 
     @OneToMany(mappedBy = "foundItem", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ClaimRequest> claimRequests;
+
+    @OneToMany(mappedBy = "foundItem", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<ItemImage> images;
 
     @PrePersist
     protected void onCreate() {

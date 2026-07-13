@@ -1,17 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
-  Pencil,
-  Trash2,
-  MapPin,
-  Calendar,
-  Tag,
-  User,
-  Clock,
-  FileCheck,
+  ArrowLeft, Pencil, Trash2, MapPin, Calendar,
+  Tag, User, Clock, FileCheck,
 } from 'lucide-react';
 import lostItemService from '../../services/lostItemService';
+import imageService from '../../services/imageService';
 import { useAuth } from '../../contexts/AuthContext';
 import type { LostItemResponse } from '../../types';
 import Button from '../../components/ui/Button';
@@ -20,6 +14,7 @@ import { LostStatusBadge } from '../../components/ui/Badge';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import ErrorState from '../../components/ui/ErrorState';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
+import ImageGallery from '../../components/ui/ImageGallery';
 import { formatDate, formatDateTime } from '../../utils/formatters';
 import { useToast } from '../../hooks/useToast';
 import ToastContainer from '../../components/ui/Toast';
@@ -36,14 +31,16 @@ export default function LostItemDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  useEffect(() => {
+  function loadItem() {
     if (!id) return;
     lostItemService
       .getById(Number(id))
       .then(setItem)
       .catch(() => setError('Item not found or could not be loaded.'))
       .finally(() => setLoading(false));
-  }, [id]);
+  }
+
+  useEffect(loadItem, [id]);
 
   const canModify = item && (isAdmin || item.userEmail === user?.email);
 
@@ -131,6 +128,21 @@ export default function LostItemDetailPage() {
               </div>
             ))}
           </div>
+
+          {/* Image Gallery */}
+          <ImageGallery
+            images={item.images ?? []}
+            canDelete={!!canModify}
+            onDelete={async (imageId) => {
+              try {
+                await imageService.deleteImage(imageId);
+                addToast('Image deleted', 'success');
+                loadItem();
+              } catch {
+                addToast('Failed to delete image', 'error');
+              }
+            }}
+          />
 
           {item.status === 'OPEN' && item.userEmail !== user?.email && (
             <div className="mt-6 pt-6 border-t border-slate-100">

@@ -30,8 +30,18 @@ public class User implements UserDetails {
     @Column(unique = true, nullable = false)
     private String email;
 
-    @Column(nullable = false)
+    // Nullable – Google OAuth2 users won't have a local password
+    @Column(nullable = true)
     private String password;
+
+    // "local" for email/password users, "google" for OAuth2 users
+    @Builder.Default
+    @Column(nullable = false)
+    private String provider = "local";
+
+    // Google's unique user ID (subject claim from the ID token)
+    @Column(name = "google_id", unique = true)
+    private String googleId;
 
     @Enumerated(EnumType.STRING)
     private Role role;
