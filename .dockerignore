@@ -1,0 +1,23 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# IDE
+.idea
+.vscode
+
+# Maven build output (will be rebuilt inside Docker)
+target/
+
+# Frontend (built separately in its own stage)
+lostfound-frontend/node_modules
+lostfound-frontend/dist
+
+# Docs / misc
+*.md
+encryption.md
+
+# Env files — never bake secrets into the image
+.env
+.env.*

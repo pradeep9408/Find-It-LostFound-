@@ -218,16 +218,19 @@ lostfound-frontend/                       ← React + TypeScript frontend
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com) → APIs & Services → Credentials
 2. Create an **OAuth 2.0 Client ID** → Application type: **Web application**
-3. Add to **Authorized redirect URIs**:
-   ```
-   http://localhost:8080/login/oauth2/code/google
-   ```
-4. Add to **Authorized JavaScript origins**:
+3. Add to **Authorized JavaScript origins**:
    ```
    http://localhost:5173
    http://localhost:8080
+   http://localhost:3000
    ```
-5. Copy the **Client ID** and **Client Secret** into `application.properties`
+4. Add to **Authorized redirect URIs**:
+   ```
+   http://localhost:8080/login/oauth2/code/google
+   http://localhost:3000/login/oauth2/code/google
+   http://localhost:5173/login/oauth2/code/google
+   ```
+5. Copy the **Client ID** and **Client Secret** into `.env` (Docker) or `application.properties` (local)
 
 ---
 
@@ -275,25 +278,76 @@ Vite automatically proxies `/api`, `/oauth2/authorization`, and `/login/oauth2` 
 
 ## Running with Docker
 
-Make sure your local PostgreSQL is running, then from the project root:
+### 1. Copy the env file and fill in your values
 
 ```bash
-# Windows PowerShell — set env vars first
-$env:GOOGLE_CLIENT_ID="your-client-id"
-$env:GOOGLE_CLIENT_SECRET="your-client-secret"
-$env:AWS_ACCESS_KEY="your-access-key"
-$env:AWS_SECRET_KEY="your-secret-key"
+cp .env.example .env
+```
 
+Edit `.env` — all required values are already set for local Docker use. The file is gitignored.
+
+### 2. Build and start all services
+
+```cmd
 docker compose up --build
 ```
 
-| Service | URL |
-|---|---|
-| Frontend (Nginx) | http://localhost:3000 |
-| Backend API | http://localhost:8080 |
-| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+This builds and starts three containers:
 
-For Docker, set `APP_FRONTEND_URL=http://localhost:3000` so the OAuth2 success handler redirects to the correct port.
+| Container | Port | Description |
+|---|---|---|
+| `lostfound-frontend` | http://localhost:3000 | Nginx serving React + proxy |
+| `lostfound-backend` | http://localhost:8080 | Spring Boot API |
+| `lostfound-postgres` | internal only | PostgreSQL 16 |
+
+Hibernate auto-creates all tables on first startup.
+
+### 3. Access the app
+
+| URL | Description |
+|---|---|
+| http://localhost:3000 | Main application (use this) |
+| http://localhost:8080/swagger-ui/index.html | Swagger API docs |
+
+### Stop containers
+
+```cmd
+docker compose down
+```
+
+### Stop and wipe the database
+
+```cmd
+docker compose down -v
+```
+
+### Rebuild after code changes
+
+```cmd
+docker compose down
+docker compose up --build
+```
+
+---
+
+### Docker Architecture
+
+```
+Browser
+  │
+  ▼
+Nginx (localhost:3000)
+  ├── /api/*                    → proxy → backend:8080
+  ├── /oauth2/authorization/*   → proxy → backend:8080
+  ├── /login/oauth2/*           → proxy → backend:8080
+  ├── /oauth2/callback          → serve index.html (React route, exact match)
+  └── /*                        → serve index.html (SPA fallback)
+
+backend:8080 (Spring Boot)
+  └── postgres:5432 (PostgreSQL)
+```
+
+`/oauth2/callback` is handled by React on the client — Nginx serves `index.html` for it directly via an exact-match location block, preventing it from being proxied to the backend.
 
 ---
 
@@ -398,17 +452,26 @@ http://localhost:8080/swagger-ui/index.html
 
 ### Google OAuth2
 ```
-1. User clicks "Continue with Google" on the login page
-2. Browser → GET /oauth2/authorization/google
-3. Vite proxy forwards to Spring Security on :8080
-4. Spring redirects to Google consent screen
-5. User approves → Google redirects to /login/oauth2/code/google
-6. Spring exchanges code, calls CustomOAuth2UserService
-7. Service finds or creates local User
-   → email in app.admin-emails? → ADMIN role, else USER
-8. OAuth2AuthenticationSuccessHandler generates JWT
-9. Browser redirected to http://localhost:5173/oauth2/callback?token=<jwt>
-10. OAuth2CallbackPage reads token, stores in localStorage, navigates to /dashboard
+─── Local Dev (Vite on :5173) ───────────────────────────────────────────
+1. User clicks "Continue with Google" → GET /oauth2/authorization/google
+2. Vite proxy forwards to Spring Security on :8080
+3. Spring redirects to Google consent screen
+4. Google redirects back to /login/oauth2/code/google
+5. Spring exchanges code → finds/creates user → generates JWT
+6. Success handler redirects to http://localhost:5173/oauth2/callback?token=<jwt>
+7. OAuth2CallbackPage reads token → stores in localStorage → /dashboard
+
+─── Docker (Nginx on :3000) ─────────────────────────────────────────────
+1. User clicks "Continue with Google" → GET /oauth2/authorization/google
+2. Nginx proxies to backend:8080
+3. Spring redirects to Google consent screen
+4. Google redirects back to http://localhost:8080/login/oauth2/code/google
+   (hardcoded in application.properties as redirect-uri)
+5. Spring exchanges code → finds/creates user → generates JWT
+6. Success handler redirects to http://localhost:3000/oauth2/callback?token=<jwt>
+   (APP_FRONTEND_URL=http://localhost:3000 from .env)
+7. Browser hits localhost:3000/oauth2/callback → Nginx serves index.html (exact match)
+8. OAuth2CallbackPage reads token → stores in localStorage → /dashboard
 ```
 
 ---

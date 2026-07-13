@@ -193,6 +193,7 @@ For production Docker builds, Nginx handles the proxying — see the root `nginx
 
 ## Google OAuth2 Frontend Flow
 
+### Local Dev (Vite :5173)
 ```
 1. User clicks "Continue with Google" on LoginPage
 2. window.location.href = '/oauth2/authorization/google'
@@ -205,6 +206,24 @@ For production Docker builds, Nginx handles the proxying — see the root `nginx
 8. OAuth2CallbackPage reads ?token= from URL
 9. Calls AuthContext.login(token) → decoded and stored in localStorage
 10. navigate('/dashboard', { replace: true })
+```
+
+### Docker (Nginx :3000)
+```
+1. User clicks "Continue with Google" on LoginPage
+2. window.location.href = '/oauth2/authorization/google'
+3. Nginx proxies /oauth2/authorization/* → backend:8080
+4. Spring redirects browser to Google consent screen
+5. User approves → Google redirects to http://localhost:8080/login/oauth2/code/google
+   (redirect-uri hardcoded in application.properties)
+6. Spring exchanges code, creates/finds user, generates JWT
+7. Spring redirects browser to:
+   http://localhost:3000/oauth2/callback?token=<jwt>
+   (APP_FRONTEND_URL=http://localhost:3000 from .env)
+8. Nginx serves index.html for /oauth2/callback (exact match — not proxied)
+9. OAuth2CallbackPage reads ?token= from URL
+10. Calls AuthContext.login(token) → decoded and stored in localStorage
+11. navigate('/dashboard', { replace: true })
 ```
 
 ---

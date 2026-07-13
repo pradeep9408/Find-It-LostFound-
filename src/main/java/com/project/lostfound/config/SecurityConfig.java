@@ -74,9 +74,11 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui.html",
-                                // Spring Security manages these OAuth2 endpoints internally
-                                "/oauth2/**",
-                                "/login/oauth2/**"
+                                // Spring Security OAuth2 endpoints
+                                "/oauth2/authorization/**",
+                                "/login/oauth2/**",
+                                // Frontend React route — permit so Spring doesn't intercept it
+                                "/oauth2/callback"
                         ).permitAll()
 
                         // ADMIN-only endpoints
